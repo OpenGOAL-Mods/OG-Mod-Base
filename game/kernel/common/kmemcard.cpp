@@ -103,6 +103,8 @@ const char* mc_get_filename_no_dir(GameVersion version, int ndx) {
     case GameVersion::Jak3:
       filenames = filename_jak3;
       break;
+    case GameVersion::JakX:
+      ASSERT(false);
   }
   return filenames[ndx];
 }
@@ -177,6 +179,17 @@ bool file_is_present(int id, int bank = 0) {
   fclose(fp);
   return savecount > 0;
   */
+}
+
+bool pc_game_has_save(GameVersion version) {
+  for (int ndx = 4; ndx < 12; ndx++) {
+    auto bankname = mc_get_filename(version, ndx);
+    if (fs::exists(bankname) &&
+        fs::file_size(bankname) >= BANK_SIZE[version] + sizeof(McHeader) * 2) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /*!

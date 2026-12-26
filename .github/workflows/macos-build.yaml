@@ -18,7 +18,7 @@ jobs:
   build:
     name: Intel
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 240
 
     steps:
       # minimal checkout if we're NOT uploading artifacts
@@ -50,12 +50,13 @@ jobs:
           echo "OPENSSL_ROOT_DIR=$(brew --prefix openssl@3)" >> $GITHUB_ENV
 
       - name: Setup sccache
-        uses: hendrikmuhs/ccache-action@v1.2.23
+        uses: hendrikmuhs/ccache-action@v1.2.26
         with:
           variant: sccache
           key: macos-15-intel-${{ inputs.cachePrefix }}-${{ inputs.cmakePreset }}-${{ github.sha }}
           restore-keys: macos-15-intel-${{ inputs.cachePrefix }}-${{ inputs.cmakePreset }}
           max-size: 1000M
+          install: binary
 
       - name: CMake Generation
         env:
@@ -93,4 +94,5 @@ jobs:
             ./build/goalc/goalc
             ./build/decompiler/extractor
             ./build/game/gk
+            ./build/game/libav*
             ./build/lsp/lsp

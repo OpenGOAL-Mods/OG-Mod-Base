@@ -20,18 +20,16 @@
 (defstate egg-pop (metalkor-egg)
   :virtual #t
   :trans (behavior ()
-    (let ((v1-2 (ja-group)))
-      (cond
-        ((and v1-2 (= v1-2 metalkor-egg-hatch-ja))
-         (ja :num! (seek!))
-         (if (ja-done? 0)
-             (deactivate self)
-             )
-         )
-        (else
-          (ja-channel-push! 1 (seconds 0.1))
-          (ja :group! metalkor-egg-hatch-ja)
-          )
+    (cond
+      ((ja-group? metalkor-egg-hatch-ja)
+       (ja :num! (seek!))
+       (if (ja-done? 0)
+           (deactivate self)
+           )
+       )
+      (else
+        (ja-channel-push! 1 (seconds 0.1))
+        (ja :group! metalkor-egg-hatch-ja)
         )
       )
     )
@@ -81,18 +79,16 @@
       )
     )
   :trans (behavior ()
-    (let ((v1-2 (ja-group)))
-      (cond
-        ((and v1-2 (= v1-2 metalkor-egg-hatch-ja))
-         (ja :num! (seek!))
-         (if (ja-done? 0)
-             (deactivate self)
-             )
-         )
-        (else
-          (ja-channel-push! 1 (seconds 0.1))
-          (ja :group! metalkor-egg-hatch-ja)
-          )
+    (cond
+      ((ja-group? metalkor-egg-hatch-ja)
+       (ja :num! (seek!))
+       (if (ja-done? 0)
+           (deactivate self)
+           )
+       )
+      (else
+        (ja-channel-push! 1 (seconds 0.1))
+        (ja :group! metalkor-egg-hatch-ja)
         )
       )
     )
@@ -178,18 +174,16 @@
              (ja :group! metalkor-egg-land-ja)
              )
             (else
-              (let ((v1-40 (ja-group)))
-                (cond
-                  ((and v1-40 (= v1-40 metalkor-egg-land-ja))
-                   (ja :num! (seek!))
-                   (when (ja-done? 0)
-                     (ja-channel-push! 1 (seconds 0.1))
-                     (ja :group! metalkor-egg-idle-ja)
-                     )
+              (cond
+                ((ja-group? metalkor-egg-land-ja)
+                 (ja :num! (seek!))
+                 (when (ja-done? 0)
+                   (ja-channel-push! 1 (seconds 0.1))
+                   (ja :group! metalkor-egg-idle-ja)
                    )
-                  (else
-                    (ja :num! (loop!))
-                    )
+                 )
+                (else
+                  (ja :num! (loop!))
                   )
                 )
               )
@@ -216,24 +210,20 @@
     (if (time-elapsed? (-> self state-time) (seconds 3))
         (go-virtual hatch)
         )
-    (let ((v1-9 (ja-group)))
-      (cond
-        ((and v1-9 (= v1-9 metalkor-egg-idle-ja))
-         (ja :num! (loop!))
+    (cond
+      ((ja-group? metalkor-egg-idle-ja)
+       (ja :num! (loop!))
+       )
+      ((ja-group? metalkor-egg-hop-ja metalkor-egg-land-ja)
+       (ja :num! (seek!))
+       (when (ja-done? 0)
+         (ja-channel-push! 1 (seconds 0.1))
+         (ja :group! metalkor-egg-idle-ja)
          )
-        ((let ((v1-17 (ja-group)))
-           (and v1-17 (or (= v1-17 metalkor-egg-hop-ja) (= v1-17 metalkor-egg-land-ja)))
-           )
-         (ja :num! (seek!))
-         (when (ja-done? 0)
-           (ja-channel-push! 1 (seconds 0.1))
-           (ja :group! metalkor-egg-idle-ja)
-           )
-         )
-        (else
-          (ja-channel-push! 1 (seconds 0.1))
-          (ja :group! metalkor-egg-land-ja)
-          )
+       )
+      (else
+        (ja-channel-push! 1 (seconds 0.1))
+        (ja :group! metalkor-egg-land-ja)
         )
       )
     )
@@ -598,15 +588,13 @@
                 (vector-lerp!
                   s3-0
                   s3-0
-                  (the-as vector (+ (the-as uint (-> self foot-locks 0 old-position)) (* s4-0 64)))
+                  (-> self foot-locks s4-0 old-position)
                   (parameter-ease-sin-clamp (-> self foot-locks s4-0 lock value))
                   )
                 (set! (-> self foot-locks s4-0 initialized) #t)
                 )
             (handle-copy! (-> self joint-ik s4-0) s3-0)
-            (set! (-> (the-as (pointer uint128) (+ (the-as uint (-> self foot-locks 0 old-position)) (* s4-0 64))))
-                  (-> s3-0 quad)
-                  )
+            (set! (-> self foot-locks s4-0 old-position quad) (-> s3-0 quad))
             )
           )
         )
@@ -986,12 +974,7 @@
             )
           (vector-matrix*! arg0 arg0 s2-3)
           )
-        (vector+float*!
-          arg0
-          arg0
-          (the-as vector (+ (the-as uint (-> this chain-joints 0 velocity)) (* arg1 64)))
-          (lerp-scale 0.9 0.5 (the float arg1) 0.0 20.0)
-          )
+        (vector+float*! arg0 arg0 (-> this chain-joints arg1 velocity) (lerp-scale 0.9 0.5 (the float arg1) 0.0 20.0))
         )
       )
     (let ((v1-124 (-> arg2 parent)))
@@ -1040,20 +1023,10 @@
               (< 18.0 f30-1)
               (and (< f30-1 39.0) (> arg1 0) (< arg1 9))
               )
-         (vector+float*!
-           arg0
-           arg0
-           (the-as vector (+ (the-as uint (-> this chain-joints 0 velocity)) (* (+ arg1 -1) 64)))
-           0.9
-           )
+         (vector+float*! arg0 arg0 (-> this chain-joints (+ arg1 -1) velocity) 0.9)
          )
         ((-> this move-with-parent)
-         (vector+float*!
-           arg0
-           arg0
-           (the-as vector (+ (the-as uint (-> this chain-joints 0 velocity)) (* (+ arg1 -1) 64)))
-           0.8
-           )
+         (vector+float*! arg0 arg0 (-> this chain-joints (+ arg1 -1) velocity) 0.8)
          )
         )
       )
@@ -1371,18 +1344,15 @@
       (set! (-> self tail-initialized) #t)
       (initialize-chain-joints (-> self tail))
       )
-    (let ((v1-38 (ja-group)))
-      (set! (-> self tail move-with-parent)
-            (the-as symbol (and (and v1-38 (or (= v1-38 metalkor-lowtorso-hang-hit-ja)
-                                               (= v1-38 metalkor-lowtorso-hang-hit-left-ja)
-                                               (= v1-38 metalkor-lowtorso-hang-hit-right-ja)
-                                               )
-                                     )
-                                (< (ja-aframe-num 0) 45.0)
-                                )
-                    )
-            )
-      )
+    (set! (-> self tail move-with-parent) (the-as symbol (and (ja-group?
+                                                                metalkor-lowtorso-hang-hit-ja
+                                                                metalkor-lowtorso-hang-hit-left-ja
+                                                                metalkor-lowtorso-hang-hit-right-ja
+                                                                )
+                                                              (< (ja-aframe-num 0) 45.0)
+                                                              )
+                                                  )
+          )
     (update (-> self tail) self)
     )
   :code sleep-code
@@ -1460,93 +1430,79 @@
 ;; definition for method 132 of type metalkor-flitter
 (defmethod dying ((this metalkor-flitter))
   "Cleans-up the enemy and any associated resources. Potentially spawns skull gems"
-  (with-pp
-    (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
-      (when (and (>= (-> this enemy-info gem-joint) 0)
-                 (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
-                 (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-                   (set! (-> a1-0 from) (process->ppointer pp))
-                   (set! (-> a1-0 num-params) 0)
-                   (set! (-> a1-0 message) 'have-gem?)
-                   (or (send-event-function (ppointer->process (-> this parent)) a1-0)
-                       (task-node-closed? (game-task-node city-win-introduction))
-                       (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
-                       )
+  (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
+    (when (and (>= (-> this enemy-info gem-joint) 0)
+               (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
+               (or (send-event (ppointer->process (-> this parent)) 'have-gem?)
+                   (task-node-closed? (game-task-node city-win-introduction))
+                   (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
                    )
-                 )
-        (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
-        (remove-from-process *part-engine* this)
-        (setup-masks
-          (-> this draw)
-          (the-as int (-> this enemy-info gem-no-seg))
-          (the-as int (-> this enemy-info gem-seg))
-          )
-        (let ((v1-30
-                (ppointer->process
-                  (birth-pickup-at-point
-                    (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
-                    (pickup-type gem)
-                    1.0
-                    #t
-                    (ppointer->process (-> this parent))
-                    (-> this fact)
-                    )
+               )
+      (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
+      (remove-from-process *part-engine* this)
+      (setup-masks
+        (-> this draw)
+        (the-as int (-> this enemy-info gem-no-seg))
+        (the-as int (-> this enemy-info gem-seg))
+        )
+      (let ((v1-30
+              (ppointer->process
+                (birth-pickup-at-point
+                  (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
+                  (pickup-type gem)
+                  1.0
+                  #t
+                  (ppointer->process (-> this parent))
+                  (-> this fact)
                   )
                 )
               )
-          (send-event (ppointer->process (-> this parent)) 'flitter-change-gem this v1-30)
-          )
+            )
+        (send-event (ppointer->process (-> this parent)) 'flitter-change-gem this v1-30)
         )
       )
-    ((method-of-type flitter dying) this)
-    (none)
     )
+  ((method-of-type flitter dying) this)
+  (none)
   )
 
 ;; definition for method 132 of type metalkor-wasp
 (defmethod dying ((this metalkor-wasp))
   "Cleans-up the enemy and any associated resources. Potentially spawns skull gems"
-  (with-pp
-    (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
-      (when (and (>= (-> this enemy-info gem-joint) 0)
-                 (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
-                 (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-                   (set! (-> a1-0 from) (process->ppointer pp))
-                   (set! (-> a1-0 num-params) 0)
-                   (set! (-> a1-0 message) 'have-gem?)
-                   (or (send-event-function (ppointer->process (-> this parent)) a1-0)
-                       (task-node-closed? (game-task-node city-win-introduction))
-                       (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
-                       )
+  (when (not (logtest? (enemy-flag called-dying) (-> this enemy-flags)))
+    (when (and (>= (-> this enemy-info gem-joint) 0)
+               (not (logtest? (enemy-flag spawn-gem) (-> this enemy-flags)))
+               (or (send-event (ppointer->process (-> this parent)) 'have-gem?)
+                   (task-node-closed? (game-task-node city-win-introduction))
+                   (logtest? (-> *game-info* secrets) (game-secrets hero-mode))
                    )
-                 )
-        (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
-        (remove-from-process *part-engine* this)
-        (setup-masks
-          (-> this draw)
-          (the-as int (-> this enemy-info gem-no-seg))
-          (the-as int (-> this enemy-info gem-seg))
-          )
-        (let ((v1-28
-                (ppointer->process
-                  (birth-pickup-at-point
-                    (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
-                    (pickup-type gem)
-                    1.0
-                    #t
-                    *entity-pool*
-                    (-> this fact)
-                    )
+               )
+      (logior! (-> this enemy-flags) (enemy-flag spawn-gem))
+      (remove-from-process *part-engine* this)
+      (setup-masks
+        (-> this draw)
+        (the-as int (-> this enemy-info gem-no-seg))
+        (the-as int (-> this enemy-info gem-seg))
+        )
+      (let ((v1-28
+              (ppointer->process
+                (birth-pickup-at-point
+                  (vector<-cspace! (new 'stack-no-clear 'vector) (-> this node-list data (-> this enemy-info gem-joint)))
+                  (pickup-type gem)
+                  1.0
+                  #t
+                  *entity-pool*
+                  (-> this fact)
                   )
                 )
               )
-          (send-event (ppointer->process (-> this parent)) 'wasp-change-gem this v1-28)
-          )
+            )
+        (send-event (ppointer->process (-> this parent)) 'wasp-change-gem this v1-28)
         )
       )
-    ((method-of-type wasp dying) this)
-    (none)
     )
+  ((method-of-type wasp dying) this)
+  (none)
   )
 
 ;; failed to figure out what this is:
@@ -1656,12 +1612,7 @@
 ;; WARN: Return type mismatch vector vs none.
 (defmethod apply-gravity ((this metalkor-spinner-chain-physics) (arg0 vector) (arg1 int) (arg2 process-drawable))
   (vector-float*! arg0 (-> this gravity) (-> this gravity-mult))
-  (vector+float*!
-    arg0
-    arg0
-    (the-as vector (+ (the-as uint (-> this chain-joints 0 velocity)) (* arg1 64)))
-    (-> this velocity-mult)
-    )
+  (vector+float*! arg0 arg0 (-> this chain-joints arg1 velocity) (-> this velocity-mult))
   (none)
   )
 
@@ -1690,12 +1641,10 @@
     (set! (-> self root scale y) 1.0)
     (initialize-chain-joints (-> self chain))
     (set-time! (-> self state-time))
-    (let* ((f30-0 0.9)
-           (f28-0 0.2)
-           (v1-12 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-13 (the-as number (logior #x3f800000 v1-12)))
-           )
-      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (+ -1.0 (the-as float v1-13)))))
+    (let ((f30-0 0.9)
+          (f28-0 0.2)
+          )
+      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (rand-float-gen))))
       )
     (turn-off (-> self chain) (the-as time-frame (the int (* 300.0 (rand-vu-float-range 0.9 1.2)))))
     (ja-channel-push! 1 (seconds 0.1))
@@ -1718,9 +1667,7 @@
     (cond
       ((not (time-elapsed? (-> self state-time) (seconds 1)))
        )
-      ((let ((v1-13 (ja-group)))
-         (and v1-13 (= v1-13 metalkor-spinner-dissolve-ja))
-         )
+      ((ja-group? metalkor-spinner-dissolve-ja)
        (ja :num! (seek! max (-> self anim-speed)))
        (if (ja-done? 0)
            (deactivate self)
@@ -1792,27 +1739,23 @@
       )
     )
   :enter (behavior ()
-    (let* ((f30-0 0.9)
-           (f28-0 0.2)
-           (v1-3 (/ (the-as int (rand-uint31-gen *random-generator*)) 256))
-           (v1-4 (the-as number (logior #x3f800000 v1-3)))
-           )
-      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (+ -1.0 (the-as float v1-4)))))
+    (let ((f30-0 0.9)
+          (f28-0 0.2)
+          )
+      (set! (-> self anim-speed) (+ f30-0 (* f28-0 (rand-float-gen))))
       )
     )
   :trans (behavior ()
-    (let ((v1-2 (ja-group)))
-      (cond
-        ((and v1-2 (= v1-2 metalkor-spinner-fire-ja))
-         (ja :num! (seek! max (-> self anim-speed)))
-         (when (ja-done? 0)
-           (set! (-> self root trans quad) (-> self target-pos quad))
-           (go-virtual idle)
-           )
+    (cond
+      ((ja-group? metalkor-spinner-fire-ja)
+       (ja :num! (seek! max (-> self anim-speed)))
+       (when (ja-done? 0)
+         (set! (-> self root trans quad) (-> self target-pos quad))
+         (go-virtual idle)
          )
-        (else
-          (ja :group! metalkor-spinner-fire-ja :num! min)
-          )
+       )
+      (else
+        (ja :group! metalkor-spinner-fire-ja :num! min)
         )
       )
     (let* ((t9-4 vector<-cspace!)

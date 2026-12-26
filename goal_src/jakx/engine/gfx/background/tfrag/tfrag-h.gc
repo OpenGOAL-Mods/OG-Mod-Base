@@ -100,7 +100,9 @@
   )
 
 (deftype drawable-tree-tfrag-shared (drawable-tree-tfrag)
-  ()
+  ((level-index  uint16  :overlay-at id)
+   (level        symbol  :offset   8)
+   )
   )
 
 (deftype drawable-tree-tfrag-trans-shared (drawable-tree-tfrag-shared)

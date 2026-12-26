@@ -541,21 +541,16 @@
               )
             )
            (else
-             (let ((a1-15 (new 'stack-no-clear 'event-message-block)))
-               (set! (-> a1-15 from) (process->ppointer self))
-               (set! (-> a1-15 num-params) 2)
-               (set! (-> a1-15 message) 'attack)
-               (set! (-> a1-15 param 0) (-> arg3 param 0))
-               (set! (-> a1-15 param 1)
-                     (the-as
-                       uint
-                       (static-attack-info
-                         ((id (-> self board attack-id)) (mode 'board) (penetrate-using (-> self control penetrate-using)))
-                         )
+             (set! v0-0
+                   (send-event
+                     arg0
+                     'attack
+                     (-> arg3 param 0)
+                     (static-attack-info
+                       ((id (-> self board attack-id)) (mode 'board) (penetrate-using (-> self control penetrate-using)))
                        )
                      )
-               (set! v0-0 (send-event-function arg0 a1-15))
-               )
+                   )
              (when v0-0
                (let* ((v1-63 (-> self game))
                       (a0-68 (+ (-> v1-63 attack-id) 1))
@@ -798,18 +793,14 @@
 ;; definition for function target-board-falling-anim-trans
 ;; WARN: Return type mismatch int vs none.
 (defbehavior target-board-falling-anim-trans target ()
-  (let ((v1-2 (ja-group)))
-    (cond
-      ((not (and v1-2 (= v1-2 jakb-board-jump-loop-ja)))
-       (ja-channel-push! 1 (seconds 0.33))
-       (ja :group! jakb-board-jump-loop-ja)
-       )
-      ((let ((v1-11 (ja-group)))
-         (and v1-11 (= v1-11 jakb-board-jump-loop-ja))
-         )
-       (ja :num! (loop!))
-       )
-      )
+  (cond
+    ((not (ja-group? jakb-board-jump-loop-ja))
+     (ja-channel-push! 1 (seconds 0.33))
+     (ja :group! jakb-board-jump-loop-ja)
+     )
+    ((ja-group? jakb-board-jump-loop-ja)
+     (ja :num! (loop!))
+     )
     )
   0
   (none)

@@ -1130,6 +1130,7 @@ bool ControlFlowGraph::clean_up_asm_branches() {
       b1->succ_branch = nullptr;
       b1->end_branch.has_branch = false;
       b1->remove_pred(b1);
+      m_blocks.at(b1->get_first_block_id())->needs_label = true;
       replaced = true;
       return false;
     }
@@ -1148,6 +1149,13 @@ bool ControlFlowGraph::clean_up_asm_branches() {
       b1 = bds->next;
       if (!b1) {
         return true;
+      }
+
+      // something else branches to the block after the delay slot.
+      for (auto* p : b1->pred) {
+        if (p != b0 && p != bds) {
+          return true;
+        }
       }
 
       if (debug_asm_branch) {

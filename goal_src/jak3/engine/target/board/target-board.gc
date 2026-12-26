@@ -749,26 +749,21 @@
               )
             )
            (else
-             (let ((a1-17 (new 'stack-no-clear 'event-message-block)))
-               (set! (-> a1-17 from) (process->ppointer self))
-               (set! (-> a1-17 num-params) 2)
-               (set! (-> a1-17 message) 'attack)
-               (set! (-> a1-17 param 0) (-> arg3 param 0))
-               (set! (-> a1-17 param 1)
-                     (the-as
-                       uint
-                       (static-attack-info :mask (vehicle-impulse-factor) ((id (-> self board attack-id))
-                                                                           (damage 2.0)
-                                                                           (vehicle-damage-factor 0.0)
-                                                                           (vehicle-impulse-factor 0.0)
-                                                                           (mode 'board)
-                                                                           (penetrate-using (-> self control penetrate-using))
-                                                                           )
-                                           )
-                       )
+             (set! v0-0
+                   (send-event
+                     arg0
+                     'attack
+                     (-> arg3 param 0)
+                     (static-attack-info :mask (vehicle-impulse-factor) ((id (-> self board attack-id))
+                                                                         (damage 2.0)
+                                                                         (vehicle-damage-factor 0.0)
+                                                                         (vehicle-impulse-factor 0.0)
+                                                                         (mode 'board)
+                                                                         (penetrate-using (-> self control penetrate-using))
+                                                                         )
+                                         )
                      )
-               (set! v0-0 (send-event-function arg0 a1-17))
-               )
+                   )
              (when v0-0
                (let* ((v1-85 (-> self game))
                       (a0-67 (+ (-> v1-85 attack-id) 1))
@@ -1088,11 +1083,7 @@
     (setting-control-method-14 *setting-control* (-> self board mode-sound-bank))
     (set! (-> self board mode-sound-bank) #f)
     (set! (-> self pending-ext-anim) (target-anim default))
-    (joint-control-cleanup
-      (-> self skel)
-      (-> self ext-anim-control heap)
-      (the-as art-joint-anim jakb-stance-loop-ja)
-      )
+    (joint-control-cleanup (-> self skel) (-> self ext-anim-control heap) jakb-stance-loop-ja)
     (send-event (ppointer->process (-> self sidekick)) 'cleanup)
     (if (and (logtest? (the-as game-feature (logand (game-feature board-trail) (-> *setting-control* user-current features)))
                        (-> self game features)
@@ -1107,18 +1098,14 @@
   )
 
 (defbehavior target-board-falling-anim-trans target ()
-  (let ((v1-2 (ja-group)))
-    (cond
-      ((not (and v1-2 (= v1-2 jakb-board-jump-loop-ja)))
-       (ja-channel-push! 1 (seconds 0.33))
-       (ja :group! jakb-board-jump-loop-ja)
-       )
-      ((let ((v1-11 (ja-group)))
-         (and v1-11 (= v1-11 jakb-board-jump-loop-ja))
-         )
-       (ja :num! (loop!))
-       )
-      )
+  (cond
+    ((not (ja-group? jakb-board-jump-loop-ja))
+     (ja-channel-push! 1 (seconds 0.33))
+     (ja :group! jakb-board-jump-loop-ja)
+     )
+    ((ja-group? jakb-board-jump-loop-ja)
+     (ja :num! (loop!))
+     )
     )
   0
   (none)

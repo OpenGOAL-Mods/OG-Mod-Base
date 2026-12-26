@@ -5,6 +5,8 @@
 ;; name in dgo: capture-h
 ;; dgos: ENGINE, GAME
 
+(define-extern screen-shot-scale (function int string symbol none))
+
 ;; DECOMP BEGINS
 
 ;; this file is debug only
@@ -36,7 +38,7 @@
    (hud-enable              symbol)
    (letterbox-enable        symbol)
    (debug-enable            symbol)
-   (dir                     basic)
+   (dir                     string)
    (dir-checked?            symbol)
    )
   )
@@ -64,4 +66,4 @@
 
 (define *image-name* (new 'global 'string 128 (the-as string #f)))
 
-(define *capture-tga-buffer* (the-as object #f))
+(define *capture-tga-buffer* (the-as (pointer uint8) #f))

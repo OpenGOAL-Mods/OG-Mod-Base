@@ -7,11 +7,11 @@
    (cur-trans-hook        (function none))
    (cur-event-hook        (function none))
    (new-joint-anim        art-joint-anim)
-   (new-joint-anim-blend  uint64)
+   (new-joint-anim-blend  time-frame)
    (new-joint-anim-frame  float)
    (anim-mode             symbol)
-   (cur-grab-handle       uint64)
-   (cur-target-handle     uint64)
+   (cur-grab-handle       handle)
+   (cur-target-handle     handle)
    (old-grab-pos          vector     :inline)
    (joint                 joint-mod  4)
    (new-post-hook         (function none))
@@ -20,14 +20,14 @@
    (shadow-backup         shadow-geo)
    (draw?                 symbol)
    (userdata              uint64)
-   (prefix                basic)
+   (prefix                string)
    (shadow-volume-joint   int32)
    (speed                 float)
    (user-uint64           uint64     4)
    (options               manipy-options)
    )
-  (:methods
-    (manipy-method-50 () none)
+  (:state-methods
+    idle
     )
   )
 
@@ -82,9 +82,11 @@
    (radius         meters)
    (world-sphere   sphere  :inline)
    )
+  (:state-methods
+    active
+    )
   (:methods
-    (part-spawner-method-15 () none)
-    (part-spawner-method-16 () none)
+    (is-in-view? (_type_) symbol)
     )
   )
 
@@ -122,21 +124,23 @@
    (userdata         uint64)
    (user-time        time-frame  2)
    (user-vector      vector      :inline)
-   (user-handle      uint32      2 :offset 320)
+   (user-handle      handle      :offset 320)
    (part             sparticle-launch-control)
    (callback         (function part-tracker vector))
    (linger-callback  (function part-tracker vector))
-   (duration         uint64)
-   (linger-duration  uint64)
-   (state-time       uint64)
-   (target           uint64)
+   (duration         time-frame)
+   (linger-duration  time-frame)
+   (state-time       time-frame)
+   (target           handle)
    (target-joint     int32)
    )
+  (:state-methods
+    active
+    linger
+    die
+    )
   (:methods
-    (part-tracker-method-15 () none)
-    (part-tracker-method-16 () none)
-    (part-tracker-method-17 () none)
-    (part-tracker-method-18 () none)
+    (send-notify-die (_type_) object)
     )
   )
 
@@ -156,7 +160,7 @@
   (format #t "~2Tuserdata: ~A~%" (-> this userdata))
   (format #t "~2Tuser-time[2] @ #x~X~%" (-> this user-time))
   (format #t "~2Tuser-vector: ~`vector`P~%" (-> this user-vector))
-  (format #t "~2Tuser-handle[2] @ #x~X~%" (-> this user-handle))
+  (format #t "~2Tuser-handle[2] @ #x~X~%" (&-> this user-handle))
   (format #t "~2Tpart: ~A~%" (-> this part))
   (format #t "~2Tcallback: ~A~%" (-> this callback))
   (format #t "~2Tlinger-callback: ~A~%" (-> this linger-callback))
@@ -230,12 +234,12 @@
   ((root           trsqv)
    (lightning      lightning-control)
    (callback       (function lightning-tracker none))
-   (duration       uint64)
-   (start-time     uint64)
+   (duration       time-frame)
+   (start-time     time-frame)
    (offset0        vector      :inline)
    (offset1        vector      :inline)
-   (target0        uint64)
-   (target1        uint64)
+   (target0        handle)
+   (target1        handle)
    (target-joint0  int32)
    (target-joint1  int32)
    (sound          sound-id)
@@ -244,10 +248,12 @@
    (user-vector    vector      :inline)
    (user-handle    handle      2 :offset 304)
    )
+  (:state-methods
+    active
+    )
   (:methods
-    (lightning-tracker-method-15 () none)
-    (lightning-tracker-method-16 () none)
-    (lightning-tracker-method-17 () none)
+    (notify-parent-of-death (_type_) none)
+    (update (_type_) none)
     )
   )
 
@@ -282,15 +288,15 @@
 
 ;; definition of type touch-tracker
 (deftype touch-tracker (process-drawable)
-  ((duration      uint64)
-   (target        uint64)
+  ((duration      time-frame)
+   (target        handle)
    (event         symbol)
    (run-function  (function object))
    (callback      (function touch-tracker none))
    (event-mode    symbol)
    )
-  (:methods
-    (touch-tracker-method-50 () none)
+  (:state-methods
+    active
     )
   )
 
@@ -349,7 +355,7 @@
 
 ;; definition of type othercam
 (deftype othercam (process)
-  ((hand               uint64)
+  ((hand               handle)
    (old-global-mask    process-mask)
    (mask-to-clear      process-mask)
    (cam-joint-index    int32)
@@ -401,14 +407,14 @@
    (group                   sparticle-launch-group)
    (group-on-kill           basic)
    (collide-with            collide-spec)
-   (collide-lof-check?      basic)
+   (collide-lof-check?      symbol)
    (damage                  float)
    (damage-scale            float)
    (vehicle-damage-factor   float)
    (vehicle-impulse-factor  float)
    (velocity                vector      :inline)
-   (ignore-proc             uint64)
-   (attacker                uint64)
+   (ignore-proc             handle)
+   (attacker                handle)
    (wpn-type                int8)
    )
   )
@@ -442,20 +448,23 @@
 
 ;; definition of type explosion
 (deftype explosion (process-drawable)
-  ((start-time       uint64)
+  ((root             collide-shape         :override)
+   (start-time       time-frame)
    (duration         uint32)
    (linger-duration  uint32)
    (attack-id        uint32)
    (mat              matrix                 :inline)
    (params           explosion-init-params  :inline)
-   (killed-someone?  basic)
-   (spawn-proc       uint64)
-   (spawn-type       basic)
+   (killed-someone?  symbol)
+   (spawn-proc       handle)
+   (spawn-type       type)
    )
+  (:state-methods
+    explode
+    )
   (:methods
-    (explosion-method-50 () none)
-    (explosion-method-51 () none)
-    (explosion-method-52 () none)
+    (explosion-method-51 (_type_) none)
+    (explosion-method-52 (_type_) none)
     )
   )
 
@@ -626,13 +635,15 @@
 (deftype simple-prim (process-drawable)
   ((strip  prim-strip)
    )
+  (:state-methods
+    active
+    )
   (:methods
-    (simple-prim-method-50 () none)
-    (simple-prim-method-51 () none)
-    (simple-prim-method-52 () none)
-    (simple-prim-method-53 () none)
-    (simple-prim-method-54 () none)
-    (simple-prim-method-55 () none)
+    (init-strip! (_type_) none)
+    (strip-setup (_type_) none)
+    (get-alpha (_type_) int)
+    (allocate-trans-and-strip! (_type_) prim-strip)
+    (get-color (_type_) rgba)
     )
   )
 
@@ -687,7 +698,7 @@
 
 ;; definition of type external-camera-controller
 (deftype external-camera-controller (process)
-  ((pause-time  uint64)
+  ((pause-time  time-frame)
    (blur        symbol)
    )
   (:state-methods
@@ -712,7 +723,3 @@
 
 ;; failed to figure out what this is:
 0
-
-
-
-

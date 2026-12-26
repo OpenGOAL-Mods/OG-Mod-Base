@@ -1,12 +1,8 @@
 ;;-*-Lisp-*-
 (in-package goal)
 
-;; definition for symbol *scert-function-id*, type int
-(define *scert-function-id* 0)
+;; definition for symbol *scert-function-id*, type scert-function
+(define *scert-function-id* (scert-function get-server-public-key))
 
 ;; failed to figure out what this is:
 0
-
-
-
-

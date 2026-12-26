@@ -72,7 +72,8 @@
                            0
                            8396850.0
                            (font-color default)
-                           (font-flags shadow kerning)
+                           ;; og:preserve-this pc flag
+                           (font-flags shadow kerning pc-no-scale)
                            )
           )
     (set! (-> gp-0 joypad-number) 0)
@@ -707,7 +708,7 @@
                             )
           )
     (with-dma-buffer-add-bucket ((s3-0 (-> *display* frames (-> *display* on-screen) debug-buf))
-                                 (bucket-id bucket795)
+                                 (bucket-id debug-menu)
                                  )
       (draw-string-adv (-> arg0 name) s3-0 s5-0)
       (draw-string-adv "..." s3-0 s5-0)
@@ -743,7 +744,7 @@
                                   )
           )
     (with-dma-buffer-add-bucket ((s4-0 (-> *display* frames (-> *display* on-screen) debug-buf))
-                                 (bucket-id bucket795)
+                                 (bucket-id debug-menu)
                                  )
       (draw-string (-> arg0 name) s4-0 v1-2)
       )
@@ -778,7 +779,7 @@
                             )
           )
     (with-dma-buffer-add-bucket ((s4-0 (-> *display* frames (-> *display* on-screen) debug-buf))
-                                 (bucket-id bucket795)
+                                 (bucket-id debug-menu)
                                  )
       (draw-string (-> arg0 name) s4-0 v1-2)
       )
@@ -810,7 +811,7 @@
                             )
           )
     (with-dma-buffer-add-bucket ((s1-0 (-> *display* frames (-> *display* on-screen) debug-buf))
-                                 (bucket-id bucket795)
+                                 (bucket-id debug-menu)
                                  )
       (draw-string-adv (-> arg0 name) s1-0 s5-0)
       (draw-string-adv ":" s1-0 s5-0)
@@ -882,7 +883,7 @@
         )
     )
   (with-dma-buffer-add-bucket ((s0-0 (-> *display* frames (-> *display* on-screen) debug-buf))
-                               (bucket-id bucket795)
+                               (bucket-id debug-menu)
                                )
     (draw-sprite2d-xy
       s0-0
@@ -921,7 +922,7 @@
                 )
               (dma-bucket-insert-tag
                 (-> *display* frames (-> *display* on-screen) bucket-group)
-                (bucket-id bucket795)
+                (bucket-id debug-menu)
                 sv-32
                 (the-as (pointer dma-tag) a3-3)
                 )
@@ -1415,6 +1416,13 @@
      )
     ((cpad-pressed? (-> arg0 joypad-number) right)
      (debug-menu-context-select-new-item arg0 5)
+     )
+    ;; og:preserve-this
+    ((cpad-pressed? (-> arg0 joypad-number) l1)
+     (debug-menu-context-select-new-item arg0 -20)
+     )
+    ((cpad-pressed? (-> arg0 joypad-number) r1)
+     (debug-menu-context-select-new-item arg0 20)
      )
     )
   arg0

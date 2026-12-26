@@ -88,7 +88,7 @@ and neg-state is greater than or equal to neg.
   )
 
 
-(define *talker-speech* (new 'static 'inline-array talker-speech-class 233
+(define *talker-speech* (new 'static 'inline-array talker-speech-class 234
                           (new 'static 'talker-speech-class :name "none")
                           (new 'static 'talker-speech-class
                             :name "intro01"
@@ -97,7 +97,7 @@ and neg-state is greater than or equal to neg.
                             :speech #x1
                             :text-duration (seconds 3.5)
                             :neg #x1
-                            :text-message (text-id text-id-341)
+                            :text-message (text-id sony-computer-entertainment-america)
                             :on-close #f
                             :camera #f
                             )
@@ -108,7 +108,7 @@ and neg-state is greater than or equal to neg.
                             :speech #x2
                             :text-duration (seconds 3.5)
                             :neg #x1
-                            :text-message (text-id text-id-342)
+                            :text-message (text-id sony-computer-entertainment-europe)
                             :on-close #f
                             :camera #f
                             )
@@ -119,7 +119,7 @@ and neg-state is greater than or equal to neg.
                             :speech #x3
                             :text-duration (seconds 3.5)
                             :neg #x1
-                            :text-message (text-id text-id-344)
+                            :text-message (text-id sony-computer-entertainment-inc)
                             :on-close #f
                             :camera #f
                             )
@@ -130,7 +130,7 @@ and neg-state is greater than or equal to neg.
                             :speech #x4
                             :text-duration (seconds 3.5)
                             :neg #x1
-                            :text-message (text-id text-id-343)
+                            :text-message (text-id sony-computer-entertainment-korea)
                             :on-close #f
                             :camera #f
                             )
@@ -140,7 +140,7 @@ and neg-state is greater than or equal to neg.
                             :speech #x5
                             :text-duration (seconds 5)
                             :neg #x1
-                            :text-message (text-id text-id-522)
+                            :text-message (text-id press-square-to-toggle-subtitles)
                             :on-close #f
                             :camera #f
                             )
@@ -2174,6 +2174,15 @@ and neg-state is greater than or equal to neg.
                             :channel (gui-channel speech)
                             :flags (talker-flags reduce-volume long-timeout)
                             :speech #xe8
+                            :neg #x1
+                            :on-close #f
+                            :camera #f
+                            )
+                          (new 'static 'talker-speech-class
+                            :name "osm103r"
+                            :channel (gui-channel speech)
+                            :flags (talker-flags reduce-volume long-timeout)
+                            :speech #xe9
                             :neg #x1
                             :on-close #f
                             :camera #f

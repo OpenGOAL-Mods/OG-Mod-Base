@@ -1,0 +1,267 @@
+;;-*-Lisp-*-
+(in-package goal)
+
+;; definition for function vehicle-idle-post
+;; INFO: Used lq/sq
+(defbehavior vehicle-idle-post vehicle ()
+  (update-matrix! (-> self rbody))
+  (update-rbody-transform! (-> self rbody) (-> self root))
+  (matrix-copy! (-> self node-list data 0 bone transform) (-> self rbody matrix))
+  (set! (-> self node-list data 0 bone transform trans quad) (-> self root trans quad))
+  (post-physics-update! self)
+  (do-effects-and-ja-post self)
+  (update-transforms (-> self root))
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate idle (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (set! (-> self water-height) -40960000.0)
+    (logior! (-> self v-flags) (vehicle-flag joints))
+    )
+  :code sleep-code
+  :post vehicle-idle-post
+  )
+
+;; failed to figure out what this is:
+(defstate inactive (vehicle)
+  :virtual #t
+  :event (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
+    (case message
+      (('nav-mesh-kill 'traffic-activate 'traffic-off-force 'traffic-off 'rider-on 'rider-off)
+       (rbody-event-handler self proc argc message block)
+       )
+      )
+    )
+  :enter (behavior ()
+    (logior! (-> self focus-status) (focus-status disable inactive))
+    (disable-physics self)
+    (disable-collision self)
+    (disable-camera! self)
+    (logior! (-> self draw status) (draw-control-status no-draw))
+    )
+  :exit (behavior ()
+    (enable-collision self)
+    (logclear! (-> self focus-status) (focus-status disable inactive))
+    (logclear! (-> self draw status) (draw-control-status no-draw))
+    )
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate waiting (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (turn-off-ignition! self)
+    (logclear! (-> self v-flags) (vehicle-flag riding player-driving player-owned))
+    (update-transforms (-> self root))
+    (update-nav-mesh! self)
+    )
+  :trans #f
+  :code sleep-code
+  :post (behavior ()
+    (do-effects-and-ja-post self)
+    )
+  )
+
+;; definition for function player-wait-control-hook
+;; WARN: Return type mismatch int vs none.
+(defun player-wait-control-hook ((arg0 vehicle))
+  (let ((gp-0 (new 'stack-no-clear 'inline-array 'vehicle-controls 1)))
+    (mem-set32! (the-as pointer (-> gp-0 0)) 6 0)
+    (read-player-controls arg0 (-> gp-0 0))
+    (set! (-> gp-0 0 handbrake) 1.0)
+    (logclear! (-> gp-0 0 flags) (vehicle-controls-flag jump turbo fire-left fire-right))
+    (apply-control-inputs! arg0 (-> gp-0 0))
+    )
+  0
+  (none)
+  )
+
+;; failed to figure out what this is:
+(defstate player-control (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (set! (-> self focus-status) (the-as focus-status (logior (focus-status fs35) (-> self focus-status))))
+    (set! (-> self control-hook)
+          (the-as (function vehicle vehicle-controls) (method-of-object self control-hook-player))
+          )
+    (set-time! (-> self state-time))
+    (turn-on-ignition! self)
+    (logior! (-> self v-flags) (vehicle-flag riding player-driving player-owned nav-spheres))
+    (logclear! (-> self v-flags) (vehicle-flag reverse-gear camera-look-mode))
+    (logclear! (-> self prev-v-flags) (vehicle-flag camera-inside-view))
+    (set! (-> self controls flags) (vehicle-controls-flag))
+    (set! (-> self controls prev-flags) (vehicle-controls-flag))
+    (set! (-> self max-time-step) 0.02631579)
+    (enable-physics self)
+    (shadow-enable self)
+    (let ((gp-1 (logtest? (vehicle-flag camera) (-> self v-flags))))
+      (enable-camera! self)
+      (set-setting! 'blur-enabled? #t 0.0 0)
+      (when (not gp-1)
+        (send-event (view-get-active-camera) 'change-target self)
+        (send-event (view-get-active-camera) 'teleport self)
+        )
+      )
+    (set! (-> *setting-control* user-default sound-ear) (process->handle self))
+    )
+  :exit (behavior ()
+    (set! (-> self max-time-step) 0.05)
+    (remove-setting! 'blur-enabled?)
+    (disable-camera! self)
+    (on-impact self)
+    (logclear! (-> self v-flags) (vehicle-flag player-driving reverse-gear camera-look-mode))
+    (set! (-> self controls flags) (vehicle-controls-flag))
+    (set! (-> self controls prev-flags) (vehicle-controls-flag))
+    0
+    )
+  :code sleep-code
+  :post (behavior ()
+    (player-control-post self)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate crash (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (go-virtual explode)
+    )
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate explode (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (set! (-> self death-type) (the-as uint 0))
+    (report-death! self)
+    (logclear! (-> self v-flags) (vehicle-flag riding remote-control))
+    (set-time! (-> self state-time))
+    (on-dead self)
+    (disable-camera! self)
+    (kill-riders self 'big-explosion)
+    (logior! (-> self v-flags) (vehicle-flag dead lights-dead))
+    (turn-off-lights! self)
+    (stop-sounds! self)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (crash-post self)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate restart (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (set-time! (-> self state-time))
+    (on-dead self)
+    (set! (-> self death-type) (the-as uint 1))
+    (set! (-> self killed-by) -1)
+    (set! (-> self killed-with) 0)
+    (set! (-> self killed-time) (- (- (if *net-mgr*
+                                          (-> *net-mgr* game-state time)
+                                          0
+                                          )
+                                      (if *net-world*
+                                          (-> *net-world* net-state game-start-time)
+                                          0
+                                          )
+                                      )
+                                   (if *net-world*
+                                       (-> *net-world* net-state total-pause-time)
+                                       0
+                                       )
+                                   )
+          )
+    (report-death! self)
+    (disable-physics self)
+    (disable-collision self)
+    (disable-camera! self)
+    (disable-draw self)
+    (stop-sounds! self)
+    (if (and (logtest? (-> self v-flags) (vehicle-flag player-owned))
+             (if (= (/ (-> self player-id) 2) (if *net-mgr*
+                                                  (-> *net-mgr* game-state local-machine-idx)
+                                                  0
+                                                  )
+                    )
+                 #t
+                 #f
+                 )
+             )
+        (setup
+          (-> *screen-filter-array* (logand (-> self player-id) 1))
+          (new 'static 'vector)
+          (new 'static 'vector :w 127.0)
+          30.0
+          (bucket-id tex-hud-hud-alpha)
+          #xfffffe
+          #x33001
+          (the-as symbol 0)
+          )
+        )
+    )
+  :trans (behavior ()
+    (if (time-elapsed? (-> self state-time) (seconds 0.1))
+        (go-virtual die)
+        )
+    )
+  :code sleep-code
+  )
+
+;; failed to figure out what this is:
+(defstate die (vehicle)
+  :virtual #t
+  :enter (behavior ()
+    (set! (-> self death-type) (the-as uint 1))
+    (report-death! self)
+    )
+  :code (behavior ()
+    '()
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate net-remote-control (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (enter-net-remote-control self)
+    )
+  :exit (behavior ()
+    (exit-net-remote-control self)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (update-net-remote-control self)
+    )
+  )
+
+;; failed to figure out what this is:
+(defstate ghost (vehicle)
+  :virtual #t
+  :event vehicle-event-handler
+  :enter (behavior ()
+    (enter-ghost self)
+    )
+  :exit (behavior ()
+    (exit-ghost self)
+    )
+  :code sleep-code
+  :post (behavior ()
+    (update-ghost self)
+    )
+  )

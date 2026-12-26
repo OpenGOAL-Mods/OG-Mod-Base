@@ -80,6 +80,8 @@ class DirectRenderer : public BucketRenderer {
   void handle_uv_packed(const u8* data);
   void handle_rgbaq(u64 val);
   void handle_xyzf2(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
+  void handle_xyz2(u64 val, SharedRenderState* render_state, ScopedProfilerNode& prof);
+  void handle_st(u64 val);
   void lookup_textures_again(SharedRenderState* render_state);
   void reinitialize_gl_state() {
     m_prim_gl_state_needs_gl_update = true;
@@ -113,7 +115,7 @@ class DirectRenderer : public BucketRenderer {
 
   void update_gl_prim(SharedRenderState* render_state);
   void update_gl_blend();
-  void update_gl_test();
+  void update_gl_test(GameVersion version);
   void update_gl_texture(SharedRenderState* render_state, int unit);
   bool m_offscreen_mode = false;
 
@@ -242,6 +244,7 @@ class DirectRenderer : public BucketRenderer {
     int max_verts = 0;
     float x_off = 0;
     float y_off = 0;
+    float y_scale = 1;
     // leave 6 free on the end so we always have room to flush one last primitive.
     bool is_full() { return max_verts < (vert_count + 18); }
     void push(const math::Vector<u8, 4>& rgba,

@@ -62,6 +62,7 @@
    (initialize (_type_) _type_)
    (initialize-params (_type_ time-frame float) none)))
 
+
 (defmethod initialize-params ((this collectable) (arg0 time-frame) (arg1 float))
   (logclear! (-> this mask) (process-mask crate enemy platform ambient))
   (logior! (-> this mask) (process-mask collectable))
@@ -115,6 +116,7 @@
    (initialize-eco (_type_ entity-actor pickup-type float) object)
    (animate (_type_) none)
    (blocked () _type_ :state)))
+
 
 (defmethod initialize ((this eco-collectable))
   (stack-size-set! (-> this main-thread) 192) ;; og:preserve-this hack increased from 128
@@ -433,14 +435,9 @@
       (if (-> self actor-pause) (logior! (-> self mask) (process-mask actor-pause))))
   :trans
     (behavior ()
-      (let ((a1-0 (new 'stack-no-clear 'event-message-block)))
-        (set! (-> a1-0 from) self)
-        (set! (-> a1-0 num-params) 2)
-        (set! (-> a1-0 message) 'query)
-        (set! (-> a1-0 param 0) (the-as uint 'powerup))
-        (set! (-> a1-0 param 1) (the-as uint 3))
-        (if (and (not (send-event-function *target* a1-0)) (not (logtest? (-> self flags) (collectable-flags suck))))
-          (go-virtual wait))))
+      (if (and (not (send-event *target* 'query 'powerup (pickup-type eco-blue)))
+               (not (logtest? (-> self flags) (collectable-flags suck))))
+        (go-virtual wait)))
   :code
     (behavior ((arg0 handle))
       (loop
@@ -551,6 +548,7 @@
 
 (deftype eco (eco-collectable) ())
 
+
 (defmethod animate ((this eco))
   (let ((a0-1 (-> this part))
         (a1-0 (-> this root root-prim prim-core)))
@@ -589,11 +587,13 @@
 
 (deftype eco-yellow (eco) ())
 
+
 (defmethod init-from-entity! ((this eco-yellow) (arg0 entity-actor))
   (initialize-eco this arg0 (pickup-type eco-yellow) (-> *FACT-bank* eco-single-inc))
   (none))
 
 (deftype eco-red (eco) ())
+
 
 (defmethod init-from-entity! ((this eco-red) (arg0 entity-actor))
   (initialize-eco this arg0 (pickup-type eco-red) (-> *FACT-bank* eco-single-inc))
@@ -601,11 +601,13 @@
 
 (deftype eco-blue (eco) ())
 
+
 (defmethod init-from-entity! ((this eco-blue) (arg0 entity-actor))
   (initialize-eco this arg0 (pickup-type eco-blue) (-> *FACT-bank* eco-single-inc))
   (none))
 
 (deftype health (eco-collectable) ())
+
 
 (defmethod animate ((this health))
   (let ((a0-1 (-> this part))
@@ -620,6 +622,7 @@
   (none))
 
 (deftype eco-pill (eco-collectable) ())
+
 
 (defmethod animate ((this eco-pill))
   (let ((a0-1 (-> this part))
@@ -676,6 +679,7 @@
   :texture-level 2)
 
 (deftype money (eco-collectable) ())
+
 
 (defmethod run-logic? ((this money))
   (or (not (logtest? (-> this mask) (process-mask actor-pause)))
@@ -835,6 +839,7 @@
    (state-object symbol))
   (:states (fuel-cell-clone-anim handle)
    (fuel-cell-spline-slider handle float float)))
+
 
 (defun fuel-cell-pick-anim ((arg0 process-drawable))
   (let* ((gp-0 (-> arg0 entity extra trans))
@@ -1022,7 +1027,7 @@
       (process-spawn othercam self 10 #f #t :to self)
       (auto-save-command 'auto-save 0 0 *default-pool*)
       (ja-play-spooled-anim (-> self victory-anim)
-                            (the-as art-joint-anim fuel-cell-idle-ja)
+                            fuel-cell-idle-ja
                             (the-as art-joint-anim #f)
                             (the-as (function process-drawable symbol) false-func))
       (remove-setting! 'music-volume)
@@ -1241,6 +1246,7 @@
 
 (deftype buzzer (eco-collectable)
   ((victory-anim spool-anim)))
+
 
 (defmethod animate ((this buzzer))
   (quaternion-rotate-y! (-> this root quat) (-> this root quat) (* 40049.777 (seconds-per-frame)))
@@ -1573,6 +1579,7 @@
   (:states
    ecovalve-idle))
 
+
 (defskelgroup *ecovalve-sg*
   ecovalve
   ecovalve-geo-jg
@@ -1643,6 +1650,7 @@
    vent-blocked
    (vent-pickup handle)
    vent-wait-for-touch))
+
 
 (defmethod initialize ((this vent) (arg0 entity-actor) (arg1 pickup-type))
   (stack-size-set! (-> this main-thread) 128)
@@ -1715,16 +1723,10 @@
 (defstate vent-wait-for-touch (vent)
   :event
     (behavior ((proc process) (argc int) (message symbol) (block event-message-block))
-      (if (and (or (= message 'touch) (= message 'attack))
-               (let ((a1-1 (new 'stack-no-clear 'event-message-block)))
-                 (set! (-> a1-1 from) self)
-                 (set! (-> a1-1 num-params) 2)
-                 (set! (-> a1-1 message) 'get-pickup)
-                 (set! (-> a1-1 param 0) (the-as uint (-> self fact pickup-type)))
-                 (set! (-> a1-1 param 1) (the-as uint (-> self fact pickup-amount)))
-                 (runs-on-eco-pickup (-> self fact pickup-type) self)
-                 (and (= (send-event-function proc a1-1) #t)
-                      (or (logtest? (-> self fact options) (fact-options powerup)) (send-event proc 'powerup)))))
+      (when (and (or (= message 'touch) (= message 'attack))
+                 (and (= (send-event proc 'get-pickup (-> self fact pickup-type) (-> self fact pickup-amount)) #t)
+                      (or (logtest? (-> self fact options) (fact-options powerup)) (send-event proc 'powerup))))
+        (runs-on-eco-pickup (-> self fact pickup-type) self)
         (go vent-pickup (process->handle proc)))
       (vent-standard-event-handler proc argc message block))
   :code
@@ -1786,11 +1788,13 @@
 
 (deftype ventyellow (vent) ())
 
+
 (defmethod init-from-entity! ((this ventyellow) (arg0 entity-actor))
   (initialize this arg0 (pickup-type eco-yellow))
   (none))
 
 (deftype ventred (vent) ())
+
 
 (defmethod init-from-entity! ((this ventred) (arg0 entity-actor))
   (initialize this arg0 (pickup-type eco-red))
@@ -1798,11 +1802,13 @@
 
 (deftype ventblue (vent) ())
 
+
 (defmethod init-from-entity! ((this ventblue) (arg0 entity-actor))
   (initialize this arg0 (pickup-type eco-blue))
   (none))
 
 (deftype ecovent (vent) ())
+
 
 (defmethod init-from-entity! ((this ecovent) (arg0 entity-actor))
   (initialize this arg0 (pickup-type eco-blue))
