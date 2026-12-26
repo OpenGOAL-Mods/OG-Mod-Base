@@ -532,6 +532,16 @@ std::unique_ptr<AtomicOp> convert_ori_1(const Instruction& i0, int idx) {
   return std::make_unique<SetVarOp>(dest, src, idx);
 }
 
+std::unique_ptr<AtomicOp> convert_xori_1(const Instruction& i0, int idx) {
+  if (i0.get_src(0).is_reg(rr0()) && i0.get_src(1).is_imm()) {
+    // xori s1, r0, 49292
+    return std::make_unique<SetVarOp>(
+        make_dst_var(i0, idx), SimpleAtom::make_int_constant(i0.get_src(1).get_imm()).as_expr(),
+        idx);
+  }
+  return make_2reg_1imm_op(i0, SimpleExpression::Kind::XOR, idx);
+}
+
 std::unique_ptr<AtomicOp> convert_mtc1_1(const Instruction& i0, int idx) {
   if (i0.get_src(0).is_reg(rr0())) {
     return std::make_unique<SetVarOp>(make_dst_var(i0, idx),
@@ -640,12 +650,17 @@ std::unique_ptr<AtomicOp> convert_dsubu_1(const Instruction& i0, int idx) {
 }
 
 std::unique_ptr<AtomicOp> convert_nor_1(const Instruction& i0, int idx) {
-  if (i0.get_src(1).is_reg(rr0())) {
-    return std::make_unique<SetVarOp>(make_dst_var(i0, idx),
-                                      SimpleExpression(SimpleExpression::Kind::LOGNOT,
-                                                       make_src_atom(i0.get_src(0).get_reg(), idx)),
-                                      idx);
+  if (i0.get_src(0).is_reg(rr0()) && i0.get_src(1).is_reg(rr0())) {
+    return std::make_unique<SetVarOp>(
+        make_dst_var(i0, idx), SimpleExpression(SimpleAtom::make_int_constant(-1).as_expr()), idx);
   } else {
+    if (i0.get_src(1).is_reg(rr0())) {
+      return std::make_unique<SetVarOp>(
+          make_dst_var(i0, idx),
+          SimpleExpression(SimpleExpression::Kind::LOGNOT,
+                           make_src_atom(i0.get_src(0).get_reg(), idx)),
+          idx);
+    }
     // fall back
     return make_3reg_op(i0, SimpleExpression::Kind::NOR, idx);
   }
@@ -767,6 +782,9 @@ std::unique_ptr<AtomicOp> convert_beql_1(const Instruction& i0,
   IR2_Condition condition;
   if (s0 == rr0() && s1 == rr0()) {
     condition = IR2_Condition(IR2_Condition::Kind::ALWAYS);
+  } else if (s0 == rs7() && s1 == rr0()) {
+    // (and 0 ...)
+    condition = IR2_Condition(IR2_Condition::Kind::FALSE, make_src_atom(s1, idx));
   } else if (s1 == rr0()) {
     condition = IR2_Condition(IR2_Condition::Kind::ZERO, make_src_atom(s0, idx));
   } else if (i0.get_src(0).is_reg(rs7())) {
@@ -905,7 +923,7 @@ std::unique_ptr<AtomicOp> convert_1(const Instruction& i0,
     case InstructionKind::ANDI:
       return make_2reg_1imm_op(i0, SimpleExpression::Kind::AND, idx);
     case InstructionKind::XORI:
-      return make_2reg_1imm_op(i0, SimpleExpression::Kind::XOR, idx);
+      return convert_xori_1(i0, idx);
     case InstructionKind::NOR:
       return convert_nor_1(i0, idx);
     case InstructionKind::XOR:
@@ -1263,6 +1281,10 @@ std::unique_ptr<AtomicOp> convert_2(const Instruction& i0,
       return convert_slt_2(i0, i1, idx, false);
     case InstructionKind::CLTS:
       return convert_fp_branch_asm(i0, i1, IR2_Condition::Kind::FLOAT_LESS_THAN, idx);
+    case InstructionKind::CLES:
+      return convert_fp_branch_asm(i0, i1, IR2_Condition::Kind::FLOAT_LEQ, idx);
+    case InstructionKind::CEQS:
+      return convert_fp_branch_asm(i0, i1, IR2_Condition::Kind::FLOAT_EQUAL, idx);
     case InstructionKind::BLTZ:
       return convert_bltz_2(i0, i1, idx, version);
     case InstructionKind::BGEZ:
@@ -1647,26 +1669,33 @@ std::unique_ptr<AtomicOp> convert_vector_plus(const Instruction& i0,
                                               const Instruction& i2,
                                               const Instruction& i3,
                                               const Instruction& i4,
-                                              int idx) {
+                                              int idx,
+                                              GameVersion version) {
+  // jak x emits the vmove after the two loads
+  const bool vmove_last = version >= GameVersion::JakX;
+  const Instruction& vmove = vmove_last ? i2 : i0;
+  const Instruction& load1 = vmove_last ? i0 : i1;
+  const Instruction& load2 = vmove_last ? i1 : i2;
+
   // vmove.w vf6, vf0
-  if (i0.kind != InstructionKind::VMOVE || i0.get_src(0).get_reg() != make_vf(0) ||
-      i0.get_dst(0).get_reg() != make_vf(6) || i0.cop2_dest != 1) {
+  if (vmove.kind != InstructionKind::VMOVE || vmove.get_src(0).get_reg() != make_vf(0) ||
+      vmove.get_dst(0).get_reg() != make_vf(6) || vmove.cop2_dest != 1) {
     return nullptr;
   }
 
   // lqc2 vf4, 0(a1) (src1)
-  if (i1.kind != InstructionKind::LQC2 || i1.get_dst(0).get_reg() != make_vf(4) ||
-      !i1.get_src(0).is_imm(0)) {
+  if (load1.kind != InstructionKind::LQC2 || load1.get_dst(0).get_reg() != make_vf(4) ||
+      !load1.get_src(0).is_imm(0)) {
     return nullptr;
   }
-  Register src1 = i1.get_src(1).get_reg();
+  Register src1 = load1.get_src(1).get_reg();
 
   // lqc2 vf5, 0(a2) (src2)
-  if (i2.kind != InstructionKind::LQC2 || i2.get_dst(0).get_reg() != make_vf(5) ||
-      !i2.get_src(0).is_imm(0)) {
+  if (load2.kind != InstructionKind::LQC2 || load2.get_dst(0).get_reg() != make_vf(5) ||
+      !load2.get_src(0).is_imm(0)) {
     return nullptr;
   }
-  Register src2 = i2.get_src(1).get_reg();
+  Register src2 = load2.get_src(1).get_reg();
 
   // vadd.xyz vf6, vf4, vf5
   if (i3.kind != InstructionKind::VADD || i3.get_dst(0).get_reg() != make_vf(6) ||
@@ -1873,7 +1902,7 @@ std::unique_ptr<AtomicOp> convert_5(const Instruction& i0,
     return std::make_unique<SpecialOp>(SpecialOp::Kind::SUSPEND, idx);
   }
 
-  auto as_vector_plus = convert_vector_plus(i0, i1, i2, i3, i4, idx);
+  auto as_vector_plus = convert_vector_plus(i0, i1, i2, i3, i4, idx, version);
   if (as_vector_plus) {
     return as_vector_plus;
   }
@@ -2024,7 +2053,7 @@ std::unique_ptr<AtomicOp> convert_vector_length_squared(const Instruction* instr
 }
 
 std::unique_ptr<AtomicOp> convert_7(const Instruction* instrs, int idx, GameVersion version) {
-  if (version == GameVersion::Jak3) {
+  if (version >= GameVersion::Jak3) {
     auto as_vector_length_squared = convert_vector_length_squared(instrs, idx);
     if (as_vector_length_squared) {
       return as_vector_length_squared;
@@ -2172,7 +2201,7 @@ std::unique_ptr<AtomicOp> convert_8(const Instruction* instrs, int idx, GameVers
     return as_vector_float_plus_times;
   }
 
-  if (version == GameVersion::Jak3) {
+  if (version >= GameVersion::Jak3) {
     auto as_vector_plus_times = convert_vector_plus_times(instrs, idx);
     if (as_vector_plus_times) {
       return as_vector_plus_times;
@@ -2471,6 +2500,47 @@ std::unique_ptr<AtomicOp> convert_12(const Instruction* instrs, int idx) {
   return nullptr;
 }
 
+bool is_fp_compare(const Instruction& instr) {
+  return instr.kind == InstructionKind::CLTS || instr.kind == InstructionKind::CLES ||
+         instr.kind == InstructionKind::CEQS;
+}
+
+bool is_fp_branch(const Instruction& instr) {
+  return instr.kind == InstructionKind::BC1T || instr.kind == InstructionKind::BC1F ||
+         instr.kind == InstructionKind::BC1TL || instr.kind == InstructionKind::BC1FL;
+}
+
+/*!
+ * Hand written assembly sometimes puts an unrelated instruction between a float compare and its
+ * branch. Is this the compare of such a sequence, where it is safe to do the middle instruction
+ * first?
+ */
+bool is_split_fp_compare_branch(std::vector<Instruction>::const_iterator instr, int n_instr) {
+  if (n_instr < 3 || !is_fp_compare(instr[0]) || !is_fp_branch(instr[2])) {
+    return false;
+  }
+  const auto& middle = instr[1];
+  if (is_fp_compare(middle) || is_fp_branch(middle) || is_branch(middle, {})) {
+    return false;
+  }
+  // handled by convert_fp_branch_with_nop
+  if (instr[0].kind == InstructionKind::CEQS && middle.kind == InstructionKind::VNOP) {
+    return false;
+  }
+  for (int dst_idx = 0; dst_idx < middle.n_dst; dst_idx++) {
+    const auto& dst = middle.get_dst(dst_idx);
+    if (!dst.is_reg()) {
+      return false;
+    }
+    for (int src_idx = 0; src_idx < instr[0].n_src; src_idx++) {
+      if (instr[0].get_src(src_idx).is_reg(dst.get_reg())) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 /*!
@@ -2490,6 +2560,21 @@ int convert_block_to_atomic_ops(int begin_idx,
                                 bool hint_inline_asm,
                                 bool block_ends_in_asm_branch) {
   container->block_id_to_first_atomic_op.push_back(container->ops.size());
+  std::vector<Instruction> reordered;
+  for (auto it = begin; it < end; it++) {
+    if (is_split_fp_compare_branch(it, end - it)) {
+      if (reordered.empty()) {
+        reordered.assign(begin, end);
+      }
+      auto offset = it - begin;
+      std::swap(reordered[offset], reordered[offset + 1]);
+      it++;
+    }
+  }
+  if (!reordered.empty()) {
+    begin = reordered.begin();
+    end = reordered.end();
+  }
   for (auto& instr = begin; instr < end;) {
     // how many instructions can we look at, at most?
     int n_instr = end - instr;

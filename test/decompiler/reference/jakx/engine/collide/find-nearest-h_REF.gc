@@ -16,11 +16,11 @@
    (min-angle-cos       float)
    (max-angle-cos       float)
    (inv-slope-ang       float)
-   (required-flags      uint32)
-   (priority-flags      uint32)
+   (required-flags      search-info-flag)
+   (priority-flags      search-info-flag)
    (weights             vector  :inline)
-   (validate            basic)
-   (validator-params    basic)
+   (validate            (function find-sorted-targets-params process vector object object))
+   (validator-params    find-sorted-targets-params)
    )
   )
 
@@ -52,7 +52,3 @@
 
 ;; failed to figure out what this is:
 0
-
-
-
-

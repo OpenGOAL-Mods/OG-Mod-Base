@@ -66,7 +66,6 @@ std::string game_arg_documentation() {
   output += "  -debug         Used to set GOAL up for debugging/development\n";
   output += "  -debug-mem     Used to set up GOAL in debug mode, but not to load debug-segments\n";
   output += "  -nokernel      An added mode to allow booting without a KERNEL.CGO for testing\n";
-  output += "  -nosound       An added mode to allow booting without sound for testing\n";
   output += "  -level [name]  Used to inform the game to boot a specific level the default level is `#f`\n";
   // Jak 1 Related
   output += fmt::format(fmt::emphasis::bold | fmt::fg(fmt::color::orange), "Jak 1:\n");
@@ -109,7 +108,7 @@ int main(int argc, char** argv) {
   app.add_flag("--version", show_version, "Display the built revision");
   app.add_option("-g,--game", game_name, "The game name: 'jak1' or 'jak2'");
   app.add_flag("-v,--verbose", verbose_logging, "Enable verbose logging on stdout");
-  app.add_flag(
+  app.add_option(
       "--port", port_number,
       "Specify port number for listener connection (default is 8112 for Jak 1 and 8113 for Jak 2)");
   app.add_flag("--no-avx2", disable_avx2, "Disable AVX2 for testing");

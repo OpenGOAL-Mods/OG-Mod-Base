@@ -289,14 +289,10 @@
            )
        )
       ((= v1-0 (projectile-options po0 po1))
-       (sound-play-by-name
-         (static-sound-name "flyer-mslstreak")
-         (-> this sound-id)
-         1024
-         (the int (* 1524.0 (doppler-pitch-shift (-> this root trans) (-> this root transv))))
-         0
-         (sound-group)
-         #t
+       (sound-play
+         "flyer-mslstreak"
+         :id (-> this sound-id)
+         :pitch (doppler-pitch-shift (-> this root trans) (-> this root transv))
          )
        )
       )
@@ -1061,10 +1057,10 @@
         (set! (-> a0-0 frame-interp 1) f0-0)
         (set! (-> a0-0 frame-interp 0) f0-0)
         )
-      (set! (-> a0-0 frame-group) (the-as art-joint-anim mh-flyer-fly-fast0-jitter-ja))
+      (set! (-> a0-0 frame-group) mh-flyer-fly-fast0-jitter-ja)
       (set! (-> a0-0 param 0) 0.0)
       (set! (-> a0-0 frame-num) (-> self skel root-channel 0 frame-num))
-      (joint-control-channel-group! a0-0 (the-as art-joint-anim mh-flyer-fly-fast0-jitter-ja) num-func-chan)
+      (joint-control-channel-group! a0-0 mh-flyer-fly-fast0-jitter-ja num-func-chan)
       )
     (if (= (-> self hit-points) 0.0)
         (go-virtual die)

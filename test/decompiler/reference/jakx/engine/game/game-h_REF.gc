@@ -19,14 +19,14 @@
    (state-time   time-frame)
    )
   (:methods
-    (process-drawable-method-42 () none)
-    (process-drawable-method-43 () none)
-    (process-drawable-method-44 () none)
-    (process-drawable-method-45 () none)
-    (process-drawable-method-46 () none)
-    (process-drawable-method-47 () none)
-    (process-drawable-method-48 () none)
-    (process-drawable-method-49 () none)
+    (initialize-skeleton (_type_ art-group int) draw-control)
+    (initialize-skeleton-by-name (_type_ string) draw-control)
+    (cleanup-for-death (_type_) none)
+    (relocate-nav (_type_ int) none)
+    (process-drawable-method-46 (_type_ float float float symbol) symbol)
+    (remove-from-nav-mesh (_type_) none)
+    (get-race-progress (_type_) float)
+    (evaluate-joint-control (_type_) none)
     )
   (:states
     (process-drawable-art-error string)
@@ -328,7 +328,7 @@ to have a type with a large number of slots which can be turned into real method
    (rotate-to               degrees)
    (prev-state              state)
    (id                      uint32)
-   (count                   uint8)
+   (wpn-type                uint8)
    (penetrate-using         penetrate)
    (damage                  float)
    (shield-damage           float)
@@ -338,7 +338,7 @@ to have a type with a large number of slots which can be turned into real method
    (test                    symbol)
    )
   (:methods
-    (attack-info-method-9 () none)
+    (attack-info-method-9 (_type_ attack-info process-drawable process-drawable) none)
     )
   )
 
@@ -448,7 +448,7 @@ to have a type with a large number of slots which can be turned into real method
   (format #t "~1Trotate-to: (deg ~r)~%" (-> this rotate-to))
   (format #t "~1Tprev-state: ~A~%" (-> this prev-state))
   (format #t "~1Tid: ~D~%" (-> this id))
-  (format #t "~1Twpn-type: ~D~%" (-> this count))
+  (format #t "~1Twpn-type: ~D~%" (-> this wpn-type))
   (format #t "~1Tpenetrate-using: ~D~%" (-> this penetrate-using))
   (format #t "~1Tdamage: ~f~%" (-> this damage))
   (format #t "~1Tshield-damage: ~f~%" (-> this shield-damage))
@@ -462,7 +462,3 @@ to have a type with a large number of slots which can be turned into real method
 
 ;; failed to figure out what this is:
 0
-
-
-
-

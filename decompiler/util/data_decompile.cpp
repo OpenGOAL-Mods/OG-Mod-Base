@@ -498,6 +498,11 @@ int guess_array_size_inline_array(int start_offset,
     // pair, and we should not treat those 2 bytes as padding for this check
     end_offset &= ~3;
     // fmt::print("detected end label of {}\n", end_label.name);
+    // if the next label is a basic, ignore its type tag if it happens to fits into the array stride
+    if (end_offset - 4 >= start_offset &&
+        all_words.at(segment).at(end_offset / 4 - 1).kind() == LinkedWord::TYPE_PTR) {
+      end_offset -= 4;
+    }
   }
 
   // lg::print("Data is from {} to {}\n", start_label.name, end_label.name);
@@ -554,7 +559,8 @@ goos::Object decomp_ref_to_inline_array_guess_size(
     const LinkedObjectFile* file,
     const TypeSpec& array_elt_type,
     int stride,
-    GameVersion version) {
+    GameVersion version,
+    std::optional<int> known_size = {}) {
   // lg::print("Decomp decomp_ref_to_inline_array_guess_size {}\n", array_elt_type.print());
 
   // verify the stride matches the type system
@@ -576,7 +582,7 @@ goos::Object decomp_ref_to_inline_array_guess_size(
     ASSERT_MSG(
         pointer_to_data.symbol_name() == "#f",
         fmt::format(
-            "attempted to decompile an inline-array of '{}', but encounted a non `#f` symbol",
+            "attempted to decompile an inline-array of '{}', but encountered a non `#f` symbol",
             array_elt_type.base_type()));
     return pretty_print::to_symbol("#f");
   }
@@ -588,8 +594,10 @@ goos::Object decomp_ref_to_inline_array_guess_size(
   const auto& start_label = labels.at(pointer_to_data.label_id());
   int start_offset = start_label.offset;
 
-  int size_elts = guess_array_size_inline_array(start_offset, start_label.target_segment, stride,
-                                                all_words, labels);
+  int size_elts = known_size
+                      ? *known_size
+                      : guess_array_size_inline_array(start_offset, start_label.target_segment,
+                                                      stride, all_words, labels);
 
   // now disassemble:
   std::vector<goos::Object> array_def = {pretty_print::to_symbol(
@@ -1073,6 +1081,8 @@ const std::unordered_map<
          }},
         {GameVersion::JakX,
          {
+             {"actor-hash-bucket",
+              {{"data", ArrayFieldDecompMeta(TypeSpec("actor-cshape-ptr"), 16)}}},
              {"ocean-near-indices",
               {{"data", ArrayFieldDecompMeta(TypeSpec("ocean-near-index"), 32)}}},
              {"ocean-mid-masks", {{"data", ArrayFieldDecompMeta(TypeSpec("ocean-mid-mask"), 8)}}},
@@ -1082,6 +1092,11 @@ const std::unordered_map<
               {{"init-specs", ArrayFieldDecompMeta(TypeSpec("sp-field-init-spec"), 16)}}},
              {"sparticle-launch-group",
               {{"launcher", ArrayFieldDecompMeta(TypeSpec("sparticle-group-item"), 32)}}},
+             {"simple-sprite-system",
+              {{"data", ArrayFieldDecompMeta(TypeSpec("sprite-glow-data"), 64)}}},
+             {"nav-mesh",
+              {{"poly-array", ArrayFieldDecompMeta(TypeSpec("nav-poly"), 64)},
+               {"nav-control-array", ArrayFieldDecompMeta(TypeSpec("nav-control"), 288)}}},
              {"continue-point",
               {{"want", ArrayFieldDecompMeta(TypeSpec("level-buffer-state-small"), 8)}}},
              {"vehicle-sound-info",
@@ -1089,22 +1104,115 @@ const std::unordered_map<
                   {"engine-loop-array",
                    ArrayFieldDecompMeta(TypeSpec("vehicle-sound-engine-loop-info"), 0x18)},
               }},
+             {"vehicle-particle-info",
+              {{"thruster-local-pos",
+                ArrayFieldDecompMeta(TypeSpec("vector"),
+                                     16,
+                                     ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                     "thruster-count")}}},
              {"vehicle-rider-info",
               {
-                  {"attach-point-array", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
-                  {"attach-node-array", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
+                  {"attach-point-array",
+                   ArrayFieldDecompMeta(TypeSpec("matrix"),
+                                        64,
+                                        ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                        "attach-point-count")},
+                  {"attach-node-array",
+                   ArrayFieldDecompMeta(TypeSpec("int8"),
+                                        1,
+                                        ArrayFieldDecompMeta::Kind::REF_TO_INTEGER_ARR)},
               }},
              {"vehicle-daxter-info",
               {
-                  {"chassis-seats", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
-                  {"trunk-seats", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
-                  {"roof-seats", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
+                  {"chassis-seats", ArrayFieldDecompMeta(TypeSpec("vehicle-seat-info"), 16)},
+                  {"trunk-seats", ArrayFieldDecompMeta(TypeSpec("vehicle-seat-info"), 16)},
+                  {"roof-seats", ArrayFieldDecompMeta(TypeSpec("vehicle-seat-info"), 16)},
               }},
              {"vehicle-hardpoint-info",
               {
                   {"local-pos-array", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
               }},
+             {"attackable-hash",
+              {
+                  {"procs", ArrayFieldDecompMeta(TypeSpec("handle"),
+                                                 8,
+                                                 ArrayFieldDecompMeta::Kind::REF_TO_INTEGER_ARR)},
+                  {"trans", ArrayFieldDecompMeta(TypeSpec("vector"), 16)},
+                  {"masks", ArrayFieldDecompMeta(TypeSpec("uint32"),
+                                                 4,
+                                                 ArrayFieldDecompMeta::Kind::REF_TO_INTEGER_ARR)},
+              }},
+             {"v-wpn-ptable",
+              {{"entries-array", ArrayFieldDecompMeta(TypeSpec("v-wpn-ptable-entry"),
+                                                      4,
+                                                      ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                                      "entries-count")}}},
+             {"training-info",
+              {{"goals", ArrayFieldDecompMeta(TypeSpec("training-goal-info"),
+                                              96,
+                                              ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                              "goal-count")}}},
+             {"net-player-respawn-info",
+              {{"want", ArrayFieldDecompMeta(TypeSpec("level-buffer-state-small"),
+                                             8,
+                                             ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR,
+                                             "want-count")}}},
          }}};
+
+namespace {
+/*!
+ * in jak x, some static boxed base-menu-info arrays actually contain child types,
+ * this looks up the real type based on the type of the menu-type's info-ptr.
+ * e.g.: if menu-type == 'string-menu -> look up the type of string-menu's "info-ptr" and
+ * set the type to that (string-menu-info)
+ * a menu can also be given the info of one of its parents (e.g. a string-menu-info for a
+ * scrolling-item), so the most specific info type that fits before the next label is used.
+ */
+std::optional<TypeSpec> get_menu_info_type(const TypeSpec& type,
+                                           const DecompilerLabel& label,
+                                           const std::vector<DecompilerLabel>& labels,
+                                           const std::vector<std::vector<LinkedWord>>& words,
+                                           const TypeSystem& ts) {
+  const TypeSpec base_type("base-menu-info");
+  if (!ts.fully_defined_type_exists(base_type) || !ts.tc(base_type, type)) {
+    return {};
+  }
+
+  const auto& menu_type_word = words.at(label.target_segment).at(label.offset / 4);
+  if (menu_type_word.kind() != LinkedWord::SYM_PTR ||
+      !ts.fully_defined_type_exists(menu_type_word.symbol_name())) {
+    return {};
+  }
+
+  auto menu_type = dynamic_cast<StructureType*>(ts.lookup_type(menu_type_word.symbol_name()));
+  Field info_field;
+  if (!menu_type || !menu_type->lookup_field("info-ptr", &info_field)) {
+    return {};
+  }
+
+  const auto& seg_words = words.at(label.target_segment);
+  int end_offset = seg_words.size() * 4;
+  int end_label_idx =
+      index_of_closest_following_label_in_segment(label.offset, label.target_segment, labels);
+  if (end_label_idx >= 0) {
+    end_offset = labels.at(end_label_idx).offset & ~3;
+    if (end_offset - 4 >= label.offset &&
+        seg_words.at(end_offset / 4 - 1).kind() == LinkedWord::TYPE_PTR) {
+      end_offset -= 4;
+    }
+  }
+
+  auto info_type = info_field.type();
+  while (info_type != type && ts.tc(type, info_type)) {
+    auto info = ts.lookup_type(info_type);
+    if (label.offset + info->get_size_in_memory() <= end_offset) {
+      return info_type;
+    }
+    info_type = TypeSpec(info->get_parent());
+  }
+  return {};
+}
+}  // namespace
 
 goos::Object decompile_structure(const TypeSpec& type,
                                  const DecompilerLabel& label,
@@ -1119,6 +1227,14 @@ goos::Object decompile_structure(const TypeSpec& type,
   if (use_fancy_macros && file) {
     if (type == TypeSpec("sound-spec")) {
       return decompile_sound_spec(type, label, labels, words, ts, file, version);
+    }
+  }
+
+  if (version == GameVersion::JakX) {
+    auto menu_info_type = get_menu_info_type(type, label, labels, words, ts);
+    if (menu_info_type) {
+      return decompile_structure(*menu_info_type, label, labels, words, ts, file, use_fancy_macros,
+                                 version);
     }
   }
 
@@ -1322,11 +1438,26 @@ goos::Object decompile_structure(const TypeSpec& type,
           const auto& metadata =
               array_field_decomp_special_cases.at(file->version).at(type.print()).at(field.name());
           if (metadata.kind == ArrayFieldDecompMeta::Kind::REF_TO_INLINE_ARR) {
+            std::optional<int> known_size;
+            if (!metadata.size_field.empty()) {
+              FieldLookupInfo count_info = ts.lookup_field_info(type.print(), metadata.size_field);
+              int count_start = count_info.field.offset();
+              int count_size = ts.get_size_in_type(count_info.field);
+              u64 count = 0;
+              for (int i = 0; i < count_size; i++) {
+                int byte_idx_in_seg = count_start + i + label.offset - type_info->get_offset();
+                count |= u64(words.at(label.target_segment)
+                                 .at(byte_idx_in_seg / 4)
+                                 .get_byte(byte_idx_in_seg % 4))
+                         << (8 * i);
+              }
+              known_size = count;
+            }
             field_defs_out.emplace_back(
                 field.name(),
                 decomp_ref_to_inline_array_guess_size(
                     obj_words, labels, label.target_segment, field_start, ts, words, file,
-                    metadata.element_type, metadata.bytes_per_element, file->version));
+                    metadata.element_type, metadata.bytes_per_element, file->version, known_size));
           } else if (metadata.kind == ArrayFieldDecompMeta::Kind::REF_TO_INTEGER_ARR) {
             field_defs_out.emplace_back(
                 field.name(), decomp_ref_to_integer_array_guess_size(

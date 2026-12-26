@@ -58,6 +58,11 @@
 #include "game/kernel/jak3/klisten.h"
 #include "game/kernel/jak3/kscheme.h"
 #include "game/kernel/jakx/kboot.h"
+#include "game/kernel/jakx/kdgo.h"
+#include "game/kernel/jakx/kfmv.h"
+#include "game/kernel/jakx/klisten.h"
+#include "game/kernel/jakx/kmemcard.h"
+#include "game/kernel/jakx/kscheme.h"
 #include "game/overlord/common/fake_iso.h"
 #include "game/overlord/common/iso.h"
 #include "game/overlord/common/sbank.h"
@@ -82,6 +87,7 @@
 #include "game/overlord/jak2/streamlist.h"
 #include "game/overlord/jak2/vag.h"
 #include "game/overlord/jak3/overlord.h"
+#include "game/overlord/jakx/overlord.h"
 #include "game/system/Deci2Server.h"
 #include "game/system/iop_thread.h"
 #include "sce/deci2.h"
@@ -95,7 +101,7 @@ u8* g_ee_main_mem_exec = nullptr;
 std::thread::id g_main_thread_id = std::thread::id();
 GameVersion g_game_version = GameVersion::Jak1;
 BackgroundWorker g_background_worker;
-int g_server_port = DECI2_PORT;
+int g_server_port = DECI2_PORT - 1 + (int)g_game_version;
 
 namespace {
 
@@ -111,7 +117,7 @@ void deci2_runner(SystemThreadInterface& iface) {
   std::function<bool()> shutdown_callback = [&]() { return iface.get_want_exit(); };
 
   // create and register server
-  Deci2Server server(shutdown_callback, DECI2_PORT - 1 + (int)g_game_version);
+  Deci2Server server(shutdown_callback, g_server_port);
   ee::LIBRARY_sceDeci2_register(&server);
 
   // now its ok to continue with initialization
@@ -229,12 +235,14 @@ void ee_runner(SystemThreadInterface& iface) {
   jak1::kboot_init_globals();
   jak2::kboot_init_globals();
   jak3::kboot_init_globals();
+  jakx::kboot_init_globals();
 
   kboot_init_globals_common();
   kdgo_init_globals();
   jak1::kdgo_init_globals();
   jak2::kdgo_init_globals();
   jak3::kdgo_init_globals();
+  jakx::kdgo_init_globals();
 
   kdsnetm_init_globals_common();
   klink_init_globals();
@@ -243,6 +251,7 @@ void ee_runner(SystemThreadInterface& iface) {
   jak1::kscheme_init_globals();
   jak2::kscheme_init_globals();
   jak3::kscheme_init_globals();
+  jakx::kscheme_init_globals();
   kscheme_init_globals_common();
   kmalloc_init_globals_common();
 
@@ -250,12 +259,15 @@ void ee_runner(SystemThreadInterface& iface) {
   jak1::klisten_init_globals();
   jak2::klisten_init_globals();
   jak3::klisten_init_globals();
+  jakx::klisten_init_globals();
 
   jak2::vag_init_globals();
 
   jak2::init_globals_streamlist();
 
   kmemcard_init_globals();
+  jakx::kmemcard_init_globals();
+  jakx::kfmv_init_globals();
   kprint_init_globals_common();
 
   // Added for OpenGOAL's debugger
@@ -373,8 +385,10 @@ void iop_runner(SystemThreadInterface& iface, GameVersion version) {
         jak2::start_overlord_wrapper(iop.overlord_argc, iop.overlord_argv, &complete);
         break;
       case GameVersion::Jak3:
-      case GameVersion::JakX:
         jak3::start_overlord_wrapper(&complete);
+        break;
+      case GameVersion::JakX:
+        jakx::start_overlord_wrapper(&complete);
         break;
       default:
         ASSERT_NOT_REACHED();

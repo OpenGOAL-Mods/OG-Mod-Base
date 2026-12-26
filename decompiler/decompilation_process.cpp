@@ -161,12 +161,21 @@ int run_decompilation_process(decompiler::Config config,
       db.dts.jg_info = config.jg_info_dump;
     }
   } else {
+    if (config.dump_art_group_info || config.dump_joint_geo_info) {
+      lg::error(
+          "`dump_art_group_info` or `dump_joint_geo_info` enabled WITHOUT enabling "
+          "`process_art_groups`");
+    }
     lg::error("`process_art_groups` was false and no art-group-info dump was provided!");
     return 1;
   }
 
   if (config.process_part_group_table && !config.part_group_table.empty()) {
     db.dts.part_group_table = config.part_group_table;
+  }
+
+  if (!config.sound_info_names.empty()) {
+    db.dts.sound_info_names = config.sound_info_names;
   }
 
   if (config.process_tpages && !config.texture_info_dump.empty()) {
@@ -202,6 +211,15 @@ int run_decompilation_process(decompiler::Config config,
     }
     lg::info("[DUMP] Dumping part group table");
     db.dump_part_group_table(out_folder, config.part_group_table);
+  }
+
+  if (config.dump_sound_info) {
+    if (config.sound_info_names.empty()) {
+      lg::error("[DUMP] 'dump_sound_info' set, but `*sound-info*` was not found");
+    } else {
+      lg::info("[DUMP] Dumping sound info");
+      db.dump_sound_info(out_folder, config.sound_info_names);
+    }
   }
 
   if (config.hexdump_code || config.hexdump_data) {
@@ -315,7 +333,7 @@ int run_decompilation_process(decompiler::Config config,
     if (config.rip_streamed_audio) {
       process_streamed_audio(config, streaming_audio_out / "voice_lines", in_folder,
                              config.streamed_audio_file_names);
-      process_sfx(streaming_audio_out / "sfx", in_folder);
+      process_sfx(config, streaming_audio_out / "sfx", in_folder);
     }
     // Rip music for jak 1 or jak 2
     if (config.rip_music &&

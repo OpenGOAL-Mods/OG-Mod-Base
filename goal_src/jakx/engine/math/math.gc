@@ -16,6 +16,21 @@
 (defmacro is-nan? (flt)
   `(and (< 0.0 ,flt) (< ,flt 0.0)))
 
+(defmacro rand-float-gen (&key (gen *random-generator*))
+  "Generate a float from [0, 1)"
+  `(+ -1.0 (the-as float (logior #x3f800000 (/ (rand-uint31-gen ,gen) 256))))
+  )
+
+(defmacro static-rgba (r g b a)
+  "make a new static rgba"
+  `(new 'static 'rgba :r ,r :g ,g :b ,b :a ,a)
+  )
+
+(defmacro static-rgba-uint (col)
+  "make a new static rgba"
+  `(the-as rgba ,col)
+  )
+
 ;; DECOMP BEGINS
 
 (defun truncate ((arg0 float))

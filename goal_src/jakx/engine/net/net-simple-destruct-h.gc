@@ -5,5 +5,91 @@
 ;; name in dgo: net-simple-destruct-h
 ;; dgos: ENGINE, GAME
 
+(define-extern init-local-net-simple-destruct-mgr (function object))
+
 ;; DECOMP BEGINS
 
+(deftype net-simple-destruct (process-focusable)
+  ((hit-points          float)
+   (incoming-attack-id  int32)
+   (impact-velocity     vector  :inline)
+   )
+  (:state-methods
+    idle
+    explode
+    die
+    )
+  (:methods
+    (handle-attack (_type_ object attack-info object object) object)
+    (handle-impact (_type_ rigid-body-impact) object)
+    (net-simple-destruct-method-64 (_type_) none)
+    (impact-breaks? (_type_ rigid-body-impact) symbol)
+    (spawn-pickups (_type_) none)
+    (send-destroyed (_type_ mem-buffer) none)
+    (break-object (_type_ symbol) none)
+    (on-remote-destroyed (_type_) none)
+    )
+  )
+
+
+(deftype net-simple-destruct-mgr (process-nettable)
+  ()
+  (:state-methods
+    running
+    )
+  (:methods
+    (net-simple-destruct-mgr-method-43 (_type_) none)
+    (init-mgr (_type_) none)
+    (send-object-destroyed (_type_ net-simple-destruct mem-buffer) none)
+    (calc-respawn-time (_type_ entity-actor int) int)
+    (net-simple-destruct-mgr-method-47 (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior net-simple-destruct-mgr-init-remote net-simple-destruct-mgr ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this net-simple-destruct-mgr) (arg0 mem-buffer))
+  (ppointer->process (process-spawn
+                       net-simple-destruct-mgr
+                       :init net-simple-destruct-mgr-init-remote
+                       arg0
+                       :name "net-simple-destruct-mgr"
+                       )
+                     )
+  )
+
+(defmethod write-msg-map ((this net-simple-destruct-mgr) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'object-destroyed)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'object-respawn)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+(define *msg-map-net-simple-destruct-mgr*
+  (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64)
+  )
+
+(define *net-process-class-info-net-simple-destruct-mgr* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-net-simple-destruct-mgr* msg-map) *msg-map-net-simple-destruct-mgr*)
+
+(write-msg-map-rec net-simple-destruct-mgr *net-process-class-info-net-simple-destruct-mgr*)
+
+(set! (-> *net-process-class-info-net-simple-destruct-mgr* owner-type) net-simple-destruct-mgr)
+
+(net-process-class-register *net-process-class-info-net-simple-destruct-mgr*)
+
+(defmethod get-class-info ((this net-simple-destruct-mgr))
+  *net-process-class-info-net-simple-destruct-mgr*
+  )
+
+(define *net-simple-destruct-mgr* (the-as net-simple-destruct-mgr #f))

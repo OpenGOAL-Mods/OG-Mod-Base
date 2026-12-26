@@ -5,5 +5,204 @@
 ;; name in dgo: net-game-mgr-h
 ;; dgos: ENGINE, GAME
 
+(declare-type in-game-hud hud)
+(declare-type hud-results-medal in-game-hud)
+(declare-type hud-results-view-0 in-game-hud)
+(declare-type hud-results-view-1 in-game-hud)
+(declare-type hud-results-team-view-0 in-game-hud)
+(declare-type hud-results-team-view-1 in-game-hud)
+
+(define-extern calc-team-score (function int int))
+(define-extern spawn-game-mgr (function type object))
+(define-extern late-join-spawn-players (function object))
+(define-extern wait-for-all-net-players (function object))
+(define-extern quit-game-stats-update (function object))
+
+(define-extern *steal-mode* symbol)
+(define-extern *hud-results-medal-proc* hud-results-medal)
+(define-extern *hud-results-view-0-proc* hud-results-view-0)
+(define-extern *hud-results-view-1-proc* hud-results-view-1)
+(define-extern *hud-results-team-view-0-proc* hud-results-team-view-0)
+(define-extern *hud-results-team-view-1-proc* hud-results-team-view-1)
+
 ;; DECOMP BEGINS
 
+(deftype net-game-mgr-vehicle-info (structure)
+  ((all-vehicles          wvehicle  6)
+   (local-vehicles        wvehicle  6)
+   (ai-vehicles           wvehicle  6)
+   (player-vehicles       wvehicle  6)
+   (all-vehicle-count     int8)
+   (local-vehicle-count   int8)
+   (ai-vehicle-count      int8)
+   (player-vehicle-count  int8)
+   )
+  )
+
+
+(deftype net-game-mgr (process-nettable)
+  ((scheduled-finish-time  int32)
+   (scheduled-finish-mode  symbol)
+   (sorted-ct              int8)
+   (human-ct               int8)
+   (sorted-ids             uint8   24)
+   (sorted-ids-s8          int8    24 :overlay-at (-> sorted-ids 0))
+   (intro-end-time         int32)
+   (hud-player-indicators  handle  2)
+   (net-players            (array net-player))
+   (stats-hud              handle  2)
+   (intro-handle           handle  2)
+   (cheats                 uint16  4)
+   (cheats-s8              int8    8  :overlay-at (-> cheats 0))
+   (state-time             time-frame)
+   )
+  (:state-methods
+    startup
+    running
+    waiting-to-die
+    )
+  (:methods
+    (sort-players (_type_ symbol) none)
+    (generate-random-player-stats (_type_) none)
+    (spawn-hud-map (_type_) none)
+    (net-game-mgr-method-48 (_type_) symbol)
+    (running-post (_type_) none)
+    (all-human-players-finished? (_type_) symbol)
+    (all-players-finished? (_type_) symbol)
+    (spawn-net-player (_type_ int) net-player)
+    (spawn-hud-indicators (_type_ vehicle) none)
+    (game-mgr-event-handler (_type_ process int symbol event-message-block) object)
+    (get-intro-duration (_type_) float)
+    (init-local (_type_) none)
+    (init-common (_type_) none)
+    (spawn-huds (_type_) none)
+    (get-finish-delay (_type_) int)
+    (spawn-local-players (_type_) none)
+    (finish-game (_type_ symbol) none)
+    (include-in-ranking? (_type_ net-player) symbol)
+    (init-settings (_type_) none)
+    (net-game-mgr-method-64 (_type_) none)
+    (get-rules-string (_type_ int) string)
+    (set-ai-player-name (_type_ int) none)
+    (update-vehicles (_type_ net-game-mgr-vehicle-info) none)
+    (update-vehicle-info (_type_) none)
+    (set-vehicle-force-lod (_type_ int) none)
+    (check-cheat-code (_type_) none)
+    (get-counter-texture (_type_) texture)
+    (net-game-mgr-method-72 (_type_ vector int) symbol)
+    (end-intro (_type_) none)
+    (show-intro-text (_type_ int) none)
+    (set-intro-camera (_type_) none)
+    (stats-begin-event (_type_) none)
+    (stats-end-event (_type_ symbol) none)
+    (finish-startup (_type_) none)
+    (setup-viewports (_type_) none)
+    )
+  )
+
+
+;; WARN: Return type mismatch int vs object.
+(defbehavior net-game-mgr-init-remote net-game-mgr ((arg0 mem-buffer))
+  (register self -1 #xffff)
+  (init-remote self arg0)
+  (post-init-remote self)
+  0
+  )
+
+(defmethod spawn-remote ((this net-game-mgr) (arg0 mem-buffer))
+  (ppointer->process (process-spawn net-game-mgr :init net-game-mgr-init-remote arg0 :name "net-game-mgr"))
+  )
+
+(defmethod write-msg-map ((this net-game-mgr) (arg0 net-process-class-info))
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'game-finished)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'disable-turbos)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'set-intro-end-time)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'game-aborted)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'set-finish-time)
+  (+! (-> arg0 msg-count) 1)
+  (set! (-> arg0 msg-map (-> arg0 msg-count)) 'cheat)
+  (+! (-> arg0 msg-count) 1)
+  0
+  (none)
+  )
+
+(define *msg-map-net-game-mgr* (new 'static 'boxed-array :type symbol :length 0 :allocated-length 64))
+
+(define *net-process-class-info-net-game-mgr* (new 'static 'net-process-class-info))
+
+(set! (-> *net-process-class-info-net-game-mgr* msg-map) *msg-map-net-game-mgr*)
+
+(write-msg-map-rec net-game-mgr *net-process-class-info-net-game-mgr*)
+
+(set! (-> *net-process-class-info-net-game-mgr* owner-type) net-game-mgr)
+
+(net-process-class-register *net-process-class-info-net-game-mgr*)
+
+(defmethod get-class-info ((this net-game-mgr))
+  *net-process-class-info-net-game-mgr*
+  )
+
+(define *net-game-mgr* (the-as net-game-mgr #f))
+
+(define *should-update-stats* #f)
+
+(define *stats-adjusted* #f)
+
+;; WARN: Return type mismatch object vs symbol.
+(defun current-finish-mode ()
+  (let ((v1-0 (view-get-active-index)))
+    (the-as
+      symbol
+      (and *net-game-mgr* (or (-> *net-game-mgr* scheduled-finish-mode)
+                              (and (= (if *net-world*
+                                          (the-as int (-> *net-world* task-node-info net-play-mode))
+                                          18
+                                          )
+                                      0
+                                      )
+                                   (or (and (zero? v1-0) *hud-results-medal-proc*)
+                                       (and (zero? v1-0) *hud-results-view-0-proc*)
+                                       (and (= 1 v1-0) *hud-results-view-1-proc*)
+                                       (and (zero? v1-0) *hud-results-team-view-0-proc*)
+                                       (and (= 1 v1-0) *hud-results-team-view-1-proc*)
+                                       )
+                                   )
+                              )
+           )
+      )
+    )
+  )
+
+(define *fake-continue*
+  (new 'static 'continue-point :want (new 'static 'inline-array level-buffer-state-small 16
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       (new 'static 'level-buffer-state-small)
+                                       )
+                               )
+  )
+
+(define *overall-score-penalty* 0)
+
+(define *total-pts-at-stake* 0)
+
+(define *user-pts-at-stake* 0)
+
+(define *place-suffix* (new 'static 'boxed-array :type string "st" "nd" "rd" "th" "th" "th"))
