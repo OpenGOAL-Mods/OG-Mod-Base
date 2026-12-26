@@ -15,6 +15,12 @@ if [ "$PREP_BIN" = "true" ]; then
   cp $BIN_SOURCE/goalc/goalc $DEST
   cp $BIN_SOURCE/decompiler/extractor $DEST
 
+  for lib in $BIN_SOURCE/game/libav*; do
+    if [ -e "$lib" ]; then
+      cp "$lib" $DEST
+    fi
+  done
+
   chmod +x $DEST/gk
   chmod +x $DEST/goalc
   chmod +x $DEST/extractor
