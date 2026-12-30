@@ -493,7 +493,7 @@
                                                                           (while (< (the-as int a0-64) (the int (game-task max))) ;; changed from hard-coded 116 to (game-task max) mod-base-change
                                                                             (set! (-> (the-as (pointer int64) (&+ v1-96 (* (the-as int a0-64) 8)))) (-> this fuel-cell-time (the-as int a0-64)))
                                                                             (set! a0-64 (+ (the-as int a0-64) 1))))
-                                                                        (let ((v1-97 (&+ v1-96 928)))
+                                                                        (let ((v1-97 (&+ v1-96 (* 8 (the int (game-task max)))))) ;; changed from hard-coded 928 (8 * 116) to (8 * game-task max) mod-base-change
                                                                           (let ((a0-67 (the-as game-save-tag (&+ v1-97 0))))
                                                                             (set! (-> a0-67 elt-type) (game-save-elt deaths-per-level))
                                                                             (set! (-> a0-67 elt-count) 32)
